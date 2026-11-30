@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Personagens Disney</title>
+  <style>
+    :root { --bg:#0e1a3a; --bg2:#16275a; --card:#1d3170; --azul:#4c8dff; --dourado:#ffd166; --texto:#f2f6ff; --muted:#a9b9e6; --r:14px; }
+    * { box-sizing:border-box; margin:0; padding:0; }
+    body { font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; background:radial-gradient(circle at 80% 0%,#2a4aa8 0%,var(--bg) 55%); color:var(--texto); min-height:100vh; line-height:1.6; }
+    button { cursor:pointer; font-family:inherit; }
+    .topbar { position:sticky; top:0; z-index:10; display:flex; flex-wrap:wrap; gap:12px; align-items:center; justify-content:space-between; padding:14px 24px; background:rgba(14,26,58,.92); backdrop-filter:blur(8px); border-bottom:1px solid #2f4a98; }
+    .brand { font-weight:700; letter-spacing:.04em; color:var(--dourado); }
+    .search { display:flex; gap:8px; }
+    .search input { padding:8px 12px; border-radius:8px; border:1px solid #3a58b0; background:var(--bg2); color:var(--texto); min-width:240px; }
+    .btn { padding:8px 16px; border:0; border-radius:8px; background:var(--azul); color:#fff; font-weight:600; }
+    .btn:hover:not(:disabled) { background:#6ba2ff; }
+    .btn:disabled { opacity:.4; cursor:not-allowed; }
+    .btn.sec { background:var(--card); border:1px solid #3a58b0; }
+    .aviso { max-width:1100px; margin:16px auto 0; padding:12px 16px; border-radius:var(--r); background:#3b2a08; border:1px solid #8a6a1c; color:#ffe6a8; font-size:.9rem; }
+    main { max-width:1100px; margin:0 auto; padding:24px 20px 60px; }
+    .resumo { color:var(--muted); font-size:.9rem; margin-bottom:16px; }
+    .grade { display:grid; grid-template-columns:repeat(auto-fill,minmax(170px,1fr)); gap:16px; }
+    .card { background:var(--card); border:1px solid #2f4a98; border-radius:var(--r); overflow:hidden; text-align:left; color:inherit; padding:0; transition:transform .15s; }
+    .card:hover { transform:translateY(-4px); border-color:var(--dourado); }
+    .card img, .foto-ph { width:100%; aspect-ratio:1/1.1; object-fit:cover; display:block; background:linear-gradient(160deg,#2f4a98,#0e1a3a); }
+    .foto-ph { display:grid; place-items:center; font-size:2.5rem; color:var(--dourado); }
+    .card .nome { padding:10px 12px; font-size:.88rem; font-weight:600; }
+    .paginacao { display:flex; justify-content:center; align-items:center; gap:14px; margin-top:28px; flex-wrap:wrap; }
+    .paginacao span { color:var(--muted); font-size:.9rem; }
+    .carregando { color:var(--muted); } .erro { color:#ff9ab0; }
+
+    .fundo { position:fixed; inset:0; background:rgba(0,0,0,.7); display:none; align-items:center; justify-content:center; padding:20px; z-index:50; }
+    .fundo.aberto { display:flex; }
+    .modal { background:linear-gradient(135deg,var(--card),var(--bg2)); border:1px solid #3a58b0; border-radius:var(--r); max-width:760px; width:100%; max-height:90vh; overflow:auto; padding:24px; position:relative; }
+    .fechar { position:absolute; top:10px; right:12px; background:none; border:0; color:var(--texto); font-size:1.6rem; }
+    .modal-topo { display:grid; grid-template-columns:200px 1fr; gap:20px; align-items:start; }
+    .modal-topo img, .modal-topo .foto-ph { width:100%; aspect-ratio:1/1.1; object-fit:cover; border-radius:var(--r); }
+    .modal h2 { color:var(--dourado); font-size:1.7rem; }
+    .secao { margin-top:18px; }
+    .secao h3 { font-size:.95rem; color:var(--azul); margin-bottom:6px; }
+    .chips { display:flex; flex-wrap:wrap; gap:6px; }
+    .chip { padding:4px 10px; border-radius:999px; background:#00000040; border:1px solid #3a58b0; font-size:.8rem; }
+    .modal a { color:var(--dourado); }
+    footer { text-align:center; padding:24px; border-top:1px solid #2f4a98; color:var(--muted); font-size:.85rem; }
+    @media (max-width:600px) { .modal-topo { grid-template-columns:1fr; } .search { width:100%; } .search input { flex:1; min-width:0; } }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <span class="brand">✦ Personagens Disney</span>
+    <form id="form-busca" class="search" autocomplete="off">
+      <input id="campo-busca" type="text" placeholder="Buscar personagem (ex: Mickey)" />
+      <button class="btn" type="submit">Buscar</button>
+      <button class="btn sec" type="button" id="limpar">Limpar</button>
+    </form>
+  </header>
+
+  <div id="aviso" class="aviso" hidden></div>
+
+  <main>
+    <p id="resumo" class="resumo"></p>
+    <section id="grade" class="grade"><p class="carregando">Carregando personagens…</p></section>
+    <div class="paginacao">
+      <button class="btn" id="anterior">← Anterior</button>
+      <span id="pagina-info"></span>
+      <button class="btn" id="proxima">Próxima →</button>
+    </div>
+  </main>
+
+  <footer>Dados da Disney API (disneyapi.dev). Projeto de estudo, sem fins comerciais. Personagens © Disney.</footer>
+
+  <div id="fundo" class="fundo" role="dialog" aria-modal="true">
+    <div class="modal" id="modal"></div>
+  </div>
+
+  <script>
+    // ================== CONFIGURAÇÃO ==================
+    // API pública, NÃO precisa de chave.
+    const API_URL = "https://api.disneyapi.dev/character";
+    const POR_PAGINA = 24;
+    // ===================================================
+
+    const $ = (id) => document.getElementById(id);
+
+    const CATEGORIAS = {
+      films: "Filmes",
+      shortFilms: "Curtas",
+      tvShows: "Séries",
+      videoGames: "Jogos",
+      parkAttractions: "Atrações",
+      allies: "Aliados",
+      enemies: "Inimigos"
+    };
+
+    // Dados locais usados se a API falhar
+    const DEMO = [
+      { _id: 1, name: "Mickey Mouse", imageUrl: null, films: ["Fantasia"], tvShows: ["Mickey Mouse Clubhouse"], allies: ["Minnie Mouse", "Donald Duck"], enemies: ["Pete"], sourceUrl: "https://disney.fandom.com/wiki/Mickey_Mouse" },
+      { _id: 2, name: "Rapunzel", imageUrl: null, films: ["Tangled"], tvShows: ["Tangled: The Series"], allies: ["Flynn Rider", "Pascal"], enemies: ["Mother Gothel"], sourceUrl: "https://disney.fandom.com/wiki/Rapunzel" },
+      { _id: 3, name: "Simba", imageUrl: null, films: ["The Lion King"], allies: ["Nala", "Timon", "Pumbaa"], enemies: ["Scar"], sourceUrl: "https://disney.fandom.com/wiki/Simba" }
+    ];
+
+    const estado = { pagina: 1, totalPaginas: 1, total: 0, busca: "", lista: [] };
+
+    const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+    const listaDe = (p, k) => Array.isArray(p[k]) ? p[k] : [];
+
+    function mostrarAviso(msg) { $("aviso").textContent = msg; $("aviso").hidden = false; }
+
+    function foto(p) {
+      return p.imageUrl
+        ? `<img loading="lazy" referrerpolicy="no-referrer" src="${esc(p.imageUrl)}" alt="${esc(p.name)}" onerror="this.outerHTML='<div class=&quot;foto-ph&quot;>✦</div>'">`
+        : `<div class="foto-ph">✦</div>`;
+    }
+
+    async function pedir() {
+      const params = new URLSearchParams({ page: estado.pagina, pageSize: POR_PAGINA });
+      if (estado.busca) params.set("name", estado.busca);
+      const res = await fetch(API_URL + "?" + params);
+      if (!res.ok) throw new Error("A API respondeu com status " + res.status);
+      const json = await res.json();
+      const data = Array.isArray(json.data) ? json.data : (json.data ? [json.data] : []);
+      const info = json.info || {};
+      return { data, total: info.count ?? data.length, totalPaginas: info.totalPages ?? 1 };
+    }
+
+    function desenharGrade() {
+      $("grade").innerHTML = estado.lista.length
+        ? estado.lista.map((p, i) => `<button class="card" data-i="${i}">${foto(p)}<div class="nome">${esc(p.name)}</div></button>`).join("")
+        : `<p class="erro">Nenhum personagem encontrado.</p>`;
+      document.querySelectorAll(".card").forEach((b) =>
+        b.addEventListener("click", () => abrirModal(estado.lista[Number(b.dataset.i)])));
+
+      $("resumo").textContent = estado.busca
+        ? `${estado.total} resultado(s) para "${estado.busca}"`
+        : `${estado.total} personagens no total`;
+      $("pagina-info").textContent = `Página ${estado.pagina} de ${estado.totalPaginas}`;
+      $("anterior").disabled = estado.pagina <= 1;
+      $("proxima").disabled = estado.pagina >= estado.totalPaginas;
+    }
+
+    async function carregar() {
+      $("aviso").hidden = true;
+      $("grade").innerHTML = `<p class="carregando">Carregando personagens…</p>`;
+      try {
+        const r = await pedir();
+        estado.lista = r.data; estado.total = r.total; estado.totalPaginas = r.totalPaginas;
+      } catch (e) {
+        console.error(e);
+        mostrarAviso("Não foi possível acessar a Disney API (" + e.message + "). Mostrando dados locais.");
+        estado.lista = DEMO; estado.total = DEMO.length; estado.totalPaginas = 1; estado.pagina = 1;
+      }
+      desenharGrade();
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+
+    function abrirModal(p) {
+      const secoes = Object.entries(CATEGORIAS).map(([k, rotulo]) => {
+        const itens = listaDe(p, k);
+        if (!itens.length) return "";
+        return `<div class="secao"><h3>${rotulo} (${itens.length})</h3><div class="chips">${itens.map((t) => `<span class="chip">${esc(t)}</span>`).join("")}</div></div>`;
+      }).join("");
+
+      const links = [];
+      if (p.sourceUrl) links.push(`<a href="${esc(p.sourceUrl)}" target="_blank" rel="noopener noreferrer">Wiki</a>`);
+      if (p.url) links.push(`<a href="${esc(p.url)}" target="_blank" rel="noopener noreferrer">Dados da API</a>`);
+
+      $("modal").innerHTML = `
+        <button class="fechar" id="btn-fechar" aria-label="Fechar">×</button>
+        <div class="modal-topo">
+          ${foto(p)}
+          <div>
+            <h2>${esc(p.name)}</h2>
+            ${links.length ? `<p style="margin-top:8px">${links.join(" · ")}</p>` : ""}
+          </div>
+        </div>
+        ${secoes || `<p class="carregando secao">Sem detalhes registrados para este personagem.</p>`}`;
+
+      $("fundo").classList.add("aberto");
+      $("btn-fechar").addEventListener("click", fecharModal);
+    }
+
+    function fecharModal() { $("fundo").classList.remove("aberto"); }
+
+    $("fundo").addEventListener("click", (ev) => { if (ev.target === $("fundo")) fecharModal(); });
+    document.addEventListener("keydown", (ev) => { if (ev.key === "Escape") fecharModal(); });
+
+    $("anterior").addEventListener("click", () => { if (estado.pagina > 1) { estado.pagina--; carregar(); } });
+    $("proxima").addEventListener("click", () => { if (estado.pagina < estado.totalPaginas) { estado.pagina++; carregar(); } });
+
+    $("form-busca").addEventListener("submit", (ev) => {
+      ev.preventDefault();
+      estado.busca = $("campo-busca").value.trim();
+      estado.pagina = 1;
+      carregar();
+    });
+    $("limpar").addEventListener("click", () => {
+      $("campo-busca").value = ""; estado.busca = ""; estado.pagina = 1; carregar();
+    });
+
+    carregar();
+  </script>
+</body>
+</html>
